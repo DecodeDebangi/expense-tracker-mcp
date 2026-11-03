@@ -36,7 +36,7 @@ A personal MCP server for logging and evaluating expenses through Claude, built 
 | `category_id` | Required |
 | `note` | Optional |
 | `source` | `manual` or `import` |
-| `import_hash` | Unique when present; stops statement rows importing twice |
+| `import_hash` | Unique when present; currently unused, since statement import was dropped |
 | `client_request_id` | Unique when present; makes retried requests safe |
 | `created_at`, `updated_at` | UTC timestamps |
 | `deleted_at` | Soft delete; hidden from queries unless asked for |
@@ -104,13 +104,12 @@ Starting list, to be adjusted using `QUESTIONS.md`:
 
 **Done when:** each tool is tested against seed data with hand-calculated answers, and Claude answers the `QUESTIONS.md` list using tool figures.
 
-### Phase 4: Import and public polish
+### Phase 4: Public polish
 
-- CSV import for your bank and card statements: preview first, then confirm, skipping duplicates through `import_hash`. Each bank gets its own small format definition.
 - README with setup, tool reference, architecture, and a demo GIF recorded on fake data only.
 - Licence and a tagged `v1.0`.
 
-**Done when:** a real statement imports correctly, and importing it again adds nothing.
+**Done when:** someone new can set it up from the README alone.
 
 ### Phase 5: Phone logging (long term)
 
@@ -136,6 +135,7 @@ Phones can't reach a server running on a Mac, so this phase hosts it.
 ## Out of scope
 
 - Bank account syncing
+- Bank statement import: the user prefers not to handle statement files, and their banks' downloads are password protected
 - A web or mobile app
 - Multiple users
 - Investments
