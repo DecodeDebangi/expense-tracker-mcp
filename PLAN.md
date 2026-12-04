@@ -118,6 +118,8 @@ People install from the GitHub README. The goal is to cut the steps where non-te
 
 **Done when:** the network test runs in CI, and the README answers "who can see my data?" in one paragraph.
 
+**Status (2026-12-04):** built. The offline test runs every tool in-process and in a real server process with internet access blocked, plus the admin commands, and fails if a new tool isn't covered. A static check rejects networking imports in the app's code. GitHub's private vulnerability reporting must be turned on in the repo settings for `SECURITY.md` to work.
+
 ### M5: Launch
 
 - README with a two-minute setup, example conversations and a tool reference.

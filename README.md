@@ -25,6 +25,16 @@ Options: `--currency USD` sets a different default currency, `--backup-dir PATH`
 
 On macOS you can also add a daily 9pm backup with `uv run expense-tracker-admin install-schedule`.
 
+## Privacy
+
+**Who can see your data?** Your records live in one file on your own computer. This app has no accounts, servers, analytics or telemetry, and it never connects to the internet. A test blocks all internet access and runs every tool, and CI runs it on macOS, Windows and Linux for every change.
+
+**One limit to know about:** when you talk to Claude, what you type and what the tools send back become part of that conversation, so they go to Anthropic under its own data policies. The app can keep your records local, but it can't change how Claude handles your conversations.
+
+**To delete everything:** delete the data folder below, and any backup folder you set, then remove the `expense-tracker` entry from Claude Desktop's settings or run `claude mcp remove expense-tracker`.
+
+See [SECURITY.md](SECURITY.md) to report a problem privately.
+
 ## Where your data lives
 
 | OS | Folder |
@@ -49,3 +59,7 @@ uv run expense-tracker-admin restore backups/<file>.db --force
 Restoring saves a copy of the current database first. Quit Claude before restoring.
 
 Backups stay on this computer, so they won't survive losing it. Point `backup_dir` at another drive if you want a copy elsewhere.
+
+## Licence
+
+[MIT](LICENSE)

@@ -5,6 +5,8 @@ description = "A personal MCP server for logging and evaluating expenses through
 authors = [
     { name = "Debangi", email = "debangiofficial@gmail.com" }
 ]
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.14"
 dependencies = [
     "mcp==2.3.0",
