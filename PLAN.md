@@ -131,6 +131,19 @@ People install from the GitHub README. The goal is to cut the steps where non-te
 
 **Status (2026-12-04):** README rewritten with examples and a tool reference that a test keeps in sync. `demo-data` creates a separate fake database, and `docs/recording-a-demo.md` shows how to record with it. Not done: the GIF, the `v1.0` tag and release, and listings, which need the author's go-ahead.
 
+#### Where to list it (researched 2026-12-04)
+
+| Directory | How | Needs | Status |
+|---|---|---|---|
+| [mcp.so](https://mcp.so/submit) | Form with the GitHub repo URL; reviewed before going live | Probably a sign-in. Skip the optional $39 paid listing. | Open |
+| [Glama](https://glama.ai/mcp/servers) | "Add Server" button; process not documented | Unknown; check the button | Open |
+| [punkpeye/awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | Pull request to README, under Finance & Fintech, alphabetical | A Glama listing badge or backlink in our README, checked before merging | Active |
+| [mcpservers.org](https://mcpservers.org/submit) | Website form (wong2's list takes no PRs) | Not researched yet | Unknown |
+| [Official MCP Registry](https://github.com/modelcontextprotocol/registry) | `mcp-publisher` CLI with GitHub login, name `io.github.DecodeDebangi/...` | A published package: PyPI, with an `mcp-name:` line in its README. Description of 100 characters or fewer. In preview. | Needs PyPI first |
+| PulseMCP | Submissions paused since 2026-09-03; says it will pick up servers from the official registry | - | Paused |
+| Smithery | Docs gone; now part of Arcade | - | Not viable |
+| appcypher/awesome-mcp-servers | Archived 2026-08-01 | - | Closed |
+
 ### M6: Deeper analysis
 
 Shaped by `QUESTIONS.md` and feedback after launch. Starting list:
