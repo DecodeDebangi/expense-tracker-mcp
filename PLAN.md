@@ -1,26 +1,38 @@
-# Expense Tracker: Implementation Plan
+# Expense Tracker MCP: Plan
 
-A personal MCP server for logging and evaluating expenses through Claude, built for years of use. It starts local on one Mac, and phone logging comes later (Phase 5).
+An open-source MCP server for logging and analysing personal expenses and income by chatting with Claude. Everyone installs and runs their own copy, so their financial data stays on their own computer and no one else has access to it.
+
+## The product
+
+**Who it's for:** people who already use Claude Desktop or Claude Code and want to track money by saying things like "spent ₹450 on lunch" rather than filling in another app. It suits Indian money life out of the box: INR by default, EMIs, family support, arrears, and linking an expense to the income that paid for it.
+
+**The promise:**
+- **Your data stays with you.** It lives in one file on your computer. There's no account, server or telemetry, and the app makes no network connections.
+- **The numbers are exact.** Every total comes from a database query, never from the AI's own arithmetic.
+- **Nothing is lost.** Deletes can be undone, backups run automatically, and upgrades back up first.
+
+**One honest limit to state everywhere:** the app keeps your records local, but whatever you type to Claude, and what the tools send back to it, goes to Claude as part of the conversation. Anthropic's data policies cover that part, not this app. The README must say this plainly, so the privacy promise is never overstated.
+
+**How success is measured:** you keep using it yourself, and other people install it and keep using it (GitHub stars, issues and installs over the first month after launch).
 
 ## Principles
 
-- **Code on GitHub, data never.** The real database lives outside the repo, and backups stay in an ignored folder that CI checks is never tracked.
-- **SQL does the maths, Claude does the explaining.** Every figure comes from a query, never from Claude's own arithmetic.
-- **Nothing is lost.** Deleting is reversible, backups run automatically, and schema changes go through migrations.
-- **Tools don't know where data lives.** Tools talk to a storage layer, so moving to hosted storage later doesn't change them.
+- **Code on GitHub, data never.** Real data lives outside the repo, and CI fails if a database, export or statement file is ever tracked.
+- **SQL does the maths, Claude does the explaining.**
+- **Nothing is lost.** Soft deletes, automatic backups and versioned migrations.
+- **Ask before changing structure.** Claude can log freely, but creating categories should be deliberate, because duplicates silently split totals.
+- **Works without the author.** Installing and upgrading must not depend on a repo folder, a particular Mac, or anything that costs money.
 
 ## Stack
 
 | Part | Choice | Why |
 |---|---|---|
-| Language and packages | Python, `uv` | Already installed; a lockfile keeps it runnable years from now |
-| MCP | Official `mcp` Python SDK, pinned | Currently 2.3.0; check its API docs at the start of Phase 0 |
-| Storage | SQLite | Free, one file, needs no server |
-| Transport | stdio now, Streamable HTTP in Phase 5 | Local needs no network or login |
-| Clients | Claude Desktop, Claude Code | Both run on this Mac |
+| Language and packages | Python, `uv` | A lockfile keeps it runnable for years |
+| MCP | Official `mcp` Python SDK, pinned | Currently 2.3.0, where `FastMCP` is renamed `MCPServer` |
+| Storage | SQLite | One file, no server, easy to back up and inspect |
+| Transport | stdio | Local only; no network or login needed |
+| Clients | Claude Desktop, Claude Code | Others that support local MCP servers may work, but aren't tested |
 | Tests and CI | `pytest`, GitHub Actions | Runs on every push |
-
-**Database location:** `~/Library/Application Support/expense-tracker/expenses.db`, overridable with `EXPENSE_DB_PATH`. Tests use temporary databases.
 
 ## Data model
 
@@ -28,123 +40,113 @@ A personal MCP server for logging and evaluating expenses through Claude, built 
 
 | Column | Notes |
 |---|---|
-| `id` | UUID, so records move to hosted storage without ID clashes |
+| `id` | UUID |
 | `amount_minor` | Integer in paise or cents; must be positive |
-| `currency` | ISO code such as `INR`; defaults to a configured currency |
+| `currency` | ISO code such as `INR`; defaults to the configured currency |
 | `occurred_on` | Local date of the expense, separate from when it was logged |
-| `merchant` | Original text as entered; optional |
+| `merchant` | Optional; never invented |
 | `category_id` | Required |
+| `subcategory_id` | Optional; must belong to the category, enforced by database triggers |
+| `funded_by_income_id` | Optional link to the income that paid for it |
 | `note` | Optional |
-| `source` | `manual` or `import` |
-| `import_hash` | Unique when present; currently unused, since statement import was dropped |
+| `source`, `import_hash` | Reserved for imports; currently unused |
 | `client_request_id` | Unique when present; makes retried requests safe |
 | `created_at`, `updated_at` | UTC timestamps |
 | `deleted_at` | Soft delete; hidden from queries unless asked for |
 
-**`categories`:** `id`, unique `name`, `archived_at`. Starts with a small default set. Renaming changes one row, and merging moves the expenses across.
+**`categories` and `subcategories`:** unique names (within a category, for subcategories) with `archived_at`. Merging moves every expense and archives the old one.
 
-**`subcategories`:** `id`, `category_id`, `name` (unique within its category), `archived_at`. Optional on an expense through `expenses.subcategory_id`. Category totals include their subcategories, and database triggers reject a subcategory from a different category.
+**`income`:** amount, currency, `received_on`, `income_type_id`, optional `source`, `period_start` and `period_end` (months covered, such as arrears) and `note`, with the same retry and soft-delete columns as expenses. Amounts are take-home.
 
-**`budgets`** (Phase 3): `category_id`, `amount_minor`, `currency`, `effective_from`. Keeping the start date means changing a budget doesn't rewrite how past months are judged.
+**`income_types`:** `name`, `is_regular`, `archived_at`. Starts with Salary (regular), Arrear, Bonus and Extra Income.
 
-**`merchant_rules`** (Phase 3): maps a merchant pattern to a category, such as Swiggy to Food.
+**Paying from income:** a link can't exceed what's left of that income or cross currencies, and income with linked expenses can't be deleted. "Remaining" only counts linked expenses, so it isn't a bank balance.
 
-**`income`:** `id`, `amount_minor`, `currency`, `received_on`, `income_type_id`, optional `source`, `period_start` and `period_end` (months the money covers, such as arrears), `note`, plus the same retry and soft-delete columns as expenses. Amounts are take-home, so they compare directly with spending.
+**Multiple currencies:** totals are grouped by currency and never converted.
 
-**`income_types`:** `name`, `is_regular`, `archived_at`. Starts with Salary (regular), Arrear, Bonus and Extra Income. `is_regular` is what lets analysis exclude one-offs.
+## Done so far
 
-**Paying from income:** `expenses.funded_by_income_id` optionally links an expense to the income it came from. A link can't exceed what's left of that income or cross currencies, and income with linked expenses can't be deleted. "Remaining" only counts linked expenses, so it isn't a bank balance.
+- **Foundations:** public repo, CI, and checks that keep private data out of git.
+- **Core:** expense logging, categories, totals by category, merchant, month and day, CSV export, migrations, and daily backups with tested restores.
+- **Real use:** connected to Claude Desktop and Claude Code, and used for real for a month (43 expenses, 3 income entries by 2026-12-04).
+- **Additions from real use:** subcategories, Loans & EMIs, Family Support and Home categories, optional merchants, income tracking with links to expenses, and monthly cash flow.
 
-**Multiple currencies:** totals are grouped by currency and never converted. Conversion would need historical exchange rates, so it stays out unless it turns out to be needed.
+## What a month of real use showed
 
-## Phases
+- **Claude created near-duplicate categories,** such as `Loan EMI` alongside `Loans & EMIs`, and `Home & Interiors` alongside `Home`. They were merged on 2026-12-04, but the tools still allow it.
+- **Subcategories went unused.** None of the 68 had a single entry, so Claude isn't choosing them.
 
-### Phase 0: Repo foundations
+## Milestones
 
-- `git init`, `uv` project and pinned dependencies.
-- Before the first commit: `.gitignore` covering `*.db`, `*.db-*`, `*.sqlite*`, `exports/`, `backups/`, `statements/` and `.env`.
-- CI runs the tests and fails if a database or export file is ever tracked.
-- Fake seed data for tests and demos.
-- Check the commit identity with `git config --show-origin user.email`, then create the GitHub repo.
+### M1: Fix what real use showed
 
-**Done when:** CI passes on an empty test suite, and a planted `.db` file is both ignored by git and caught by the CI check when force-added.
+- **Stop near-duplicate categories.** Creating a category or subcategory whose name closely matches an existing one (ignoring case, plurals, "&" and "and", and word order) returns `similar_exists` with the matches, and only creates it with `confirmed=true`. The server instructions say to create categories only when the user asks.
+- **Make subcategories get used.** When an expense is saved without a subcategory in a category that has them, the response lists the options so Claude can pick one or ask. The instructions say to choose one when it fits.
+- **Check it worked:** after two weeks of use, no new near-duplicates exist and most new expenses in categories with subcategories have one.
 
-### Phase 1: Core logging and backups
+**Done when:** tests cover the matching rules with real examples from this month, and the two-week check passes.
 
-- Numbered SQL migrations, recorded in a `schema_version` table. The database is backed up automatically before any migration runs.
-- Storage layer holding all the SQL, with a small MCP tool layer on top.
-- Tools: `add_expense`, `list_expenses`, `update_expense`, `delete_expense`, `restore_expense`, `list_categories`, `manage_categories`, `summarize`, `backup_status`.
-- `add_expense` warns about a likely duplicate (same amount, merchant and date) rather than silently saving it.
-- Input checks with clear errors: amounts, dates, currency codes, unknown categories.
-- Daily `launchd` backup using SQLite's own backup method, keeping the newest 30 plus one per month for 24 months, plus a tested restore command. Failures show a Mac notification and appear in `backup_status`.
-- `export_csv`, writing outside the repo.
+### M2: Portable and self-contained
 
-**Done when:** tests cover totals, rounding, soft delete and migrations, and a backup has actually been restored into a new database.
+- **Standard data locations:** the database and backups go in each OS's usual app-data folder (macOS Application Support, Windows `%APPDATA%`, Linux `$XDG_DATA_HOME`), not the repo. The current `EXPENSE_BACKUP_DIR` setting keeps working for existing setups.
+- **Backups without a scheduler:** the server backs up when it starts if the last backup is over 20 hours old, which works on every OS. The macOS `launchd` job becomes optional.
+- **A small config file** for the default currency and backup folder, created on first run, instead of environment variables only.
+- **CI on macOS, Windows and Linux.**
 
-### Phase 2: Real use
+**Done when:** the full test suite passes on all three, and a fresh install never writes inside the code folder.
 
-- Connect it to Claude Desktop and Claude Code.
-- Log real expenses for 1–2 weeks.
-- Keep a `QUESTIONS.md` of what you wanted to ask and any friction. It uses general wording only, because it's committed.
-- Fix what gets in the way.
+### M3: Easy install
 
-**Done when:** logging an expense takes one sentence, and there's a real list of questions to shape Phase 3.
+- **Publish to PyPI,** so it runs with `uvx` without cloning. Check the package name is free first.
+- **A one-click Claude Desktop extension,** if Claude Desktop's current extension format supports Python servers. Check the format's documentation before building anything.
+- **A `setup` command** that creates the database, writes the config and prints the exact client settings to paste.
 
-### Phase 3: Evaluation
+**Done when:** someone new installs and logs a first expense in under five minutes, without cloning the repo.
 
-Starting list, to be adjusted using `QUESTIONS.md`:
+### M4: Privacy you can check
 
-- `compare_periods`: this month against last, with changes by category.
+- **No network, tested:** a test runs every tool with outgoing network connections blocked and fails if anything tries to connect.
+- **No telemetry, accounts or analytics,** stated in the README and checked during code review.
+- **A plain privacy section:** what's stored, where, how to back it up, how to delete everything, and the limit about conversations with Claude.
+- **`SECURITY.md`** for reporting problems, and an MIT licence.
+
+**Done when:** the network test runs in CI, and the README answers "who can see my data?" in one paragraph.
+
+### M5: Launch
+
+- README with a two-minute setup, example conversations and a tool reference.
+- Demo GIF recorded on fake data only.
+- Tagged `v1.0` release.
+- Listings in MCP server directories, and posts where Claude users gather.
+
+**Done when:** it's listed and announced, and the first outside install is confirmed.
+
+### M6: Deeper analysis
+
+Shaped by `QUESTIONS.md` and feedback after launch. Starting list:
+
+- `compare_periods`: this month against last, by category.
 - `trends`: month-by-month totals over time.
-- `top_merchants`: where the money goes.
-- `find_recurring`: subscriptions and repeat charges.
-- `set_budget` and `budget_status`: spending against limits.
-- `find_anomalies`: spending far outside your usual range.
-- Merchant rules, so common merchants are categorised automatically.
+- `find_recurring`: subscriptions, EMIs and repeat charges.
+- `set_budget` and `budget_status`: spending against limits, with `effective_from` dates so past months aren't rejudged.
+- `find_anomalies`: spending far outside the usual range.
+- Merchant rules, so a merchant like Swiggy always goes to Food.
 
-**Done when:** each tool is tested against seed data with hand-calculated answers, and Claude answers the `QUESTIONS.md` list using tool figures.
+**Done when:** each tool is tested against seed data with hand-calculated answers.
 
-### Phase 4: Public polish
+## Not planned
 
-- README with setup, tool reference, architecture, and a demo GIF recorded on fake data only.
-- Licence and a tagged `v1.0`.
-
-**Done when:** someone new can set it up from the README alone.
-
-### Phase 5: Phone logging (long term)
-
-Phones can't reach a server running on a Mac, so this phase hosts it.
-
-1. **Choose hosting at $0**, comparing the free limits of SQLite-compatible options (such as Turso or Cloudflare D1) at the time. Compatible storage should keep the SQL changes small.
-2. **Add a hosted storage backend** behind the existing storage layer, running the same test suite.
-3. **Add Streamable HTTP transport** alongside stdio.
-4. **Add login protection before any real data goes up:** OAuth with access limited to a single user. Check Claude's current remote connector requirements first.
-5. **Move the data once** with a script that verifies row counts and totals by month.
-6. **Keep one source of truth:** the hosted database becomes primary, the local one is retired, and there's no two-way sync. Backups then run against the hosted database.
-7. **Add it as a custom connector** in claude.ai and confirm it works in the Claude mobile app.
-
-**Done when:** an expense logged on the phone appears on the Mac straight away, and an unauthenticated request is refused.
-
-## What's prepared now for Phase 5
-
-- UUID IDs and UTC timestamps.
-- SQL kept inside the storage layer.
-- Tools that return data and don't assume a local filesystem. CSV export is the exception, and gets reworked in Phase 5.
-- Retry-safe writes: an optional `client_request_id` on `add_expense`, so a dropped phone connection can't log an expense twice.
-
-## Out of scope
-
-- Bank account syncing
-- Bank statement import: the user prefers not to handle statement files, and their banks' downloads are password protected
-- A web or mobile app
-- Multiple users
-- Investments
-- Paid services of any kind
+- **A hosted service:** running everyone's data on one server would break the core promise and make the project responsible for other people's financial data.
+- **Phone access:** the earlier plan to host this for phone logging conflicts with keeping data local. A self-hosted option, where each person runs their own server, may be considered later if people ask.
+- **Bank account syncing or statement import:** statement files are sensitive and often password protected.
+- Multiple users, investments and paid services.
 
 ## Decisions
 
-- [x] Default currency: INR
-- [x] Backups: automatic daily copies to the repo's `backups/` folder, which git ignores, so they stay on the Mac only. These don't survive losing the Mac or deleting the repo folder; the user chose this over the setup that Google Drive needs (rclone now requires your own Google client ID).
-- [x] GitHub repo: public
-- [x] Database: SQLite until Phase 5
-- [ ] Phase 5 hosting (decide when Phase 5 starts; Neon is also an option, though it would need some query changes)
+- [x] Open source, self-installed, local-only
+- [x] Licence: MIT
+- [x] Default currency: INR, configurable
+- [x] Database: SQLite
+- [x] Author's own backups stay in the repo's ignored `backups/` folder until M2 moves the default
+- [ ] PyPI package name (check availability in M3)
+- [ ] Claude Desktop extension (check the format in M3)
