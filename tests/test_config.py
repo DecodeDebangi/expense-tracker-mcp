@@ -39,8 +39,9 @@ def test_defaults_without_a_config_file(tmp_path: Path) -> None:
     assert settings.local_backup_dir == tmp_path / "backups"
 
 
-def test_default_location_is_never_inside_the_code_folder() -> None:
-    settings = load_settings({})
+def test_default_location_is_never_inside_the_code_folder(isolated_home: Path) -> None:
+    settings = load_settings()
+    assert isolated_home in settings.db_path.parents
     assert CODE_FOLDER not in settings.db_path.parents
     assert CODE_FOLDER not in settings.local_backup_dir.parents
 
