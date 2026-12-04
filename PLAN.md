@@ -97,11 +97,13 @@ An open-source MCP server for logging and analysing personal expenses and income
 
 ### M3: Easy install
 
-- **Publish to PyPI,** so it runs with `uvx` without cloning. Check the package name is free first.
-- **A one-click Claude Desktop extension,** if Claude Desktop's current extension format supports Python servers. Check the format's documentation before building anything.
-- **A `setup` command** that creates the database, writes the config and prints the exact client settings to paste.
+People install from the GitHub README. The goal is to cut the steps where non-technical users get stuck, especially editing Claude's settings file by hand.
 
-**Done when:** someone new installs and logs a first expense in under five minutes, without cloning the repo.
+- **A `setup` command** that creates the database and config, and adds the server to Claude Desktop's settings file and Claude Code's server list itself. It backs up the settings file first, and only adds its own entry.
+- **A short README path:** install `uv`, clone, run `setup`, restart Claude.
+- **Publish to PyPI,** so `uvx` can run it without cloning. This is optional for launch, and needs the package name to be free.
+
+**Done when:** someone new follows the README and logs a first expense in under five minutes, without opening a settings file.
 
 ### M4: Privacy you can check
 
@@ -148,5 +150,6 @@ Shaped by `QUESTIONS.md` and feedback after launch. Starting list:
 - [x] Default currency: INR, configurable
 - [x] Database: SQLite
 - [x] Author's own backups stay in the repo's ignored `backups/` folder until M2 moves the default
+- [x] Install from GitHub instructions, with a `setup` command doing the settings edits
 - [ ] PyPI package name (check availability in M3)
-- [ ] Claude Desktop extension (check the format in M3)
+- [ ] One-click Claude Desktop extension: only after launch, if non-technical users show interest, and only if its format supports Python servers
