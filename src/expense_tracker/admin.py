@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from expense_tracker import backup, setup
+from expense_tracker import backup, demo, setup
 from expense_tracker.config import Settings, ensure_config, load_settings, write_config
 from expense_tracker.db import migrate
 from expense_tracker.errors import ExpenseError
@@ -102,6 +102,8 @@ def main(argv: list[str] | None = None) -> int:
     first_run.add_argument("--skip-desktop", action="store_true", help="don't change Claude Desktop")
     first_run.add_argument("--skip-code", action="store_true", help="don't change Claude Code")
     commands.add_parser("init", help="create the database if it doesn't exist")
+    demo_parser = commands.add_parser("demo-data", help="create a separate database of fake data for demos")
+    demo_parser.add_argument("--db", type=Path, required=True, help="where to create the demo database")
     run = commands.add_parser("backup", help="back up now, unless one ran recently")
     run.add_argument("--force", action="store_true", help="back up even if one ran recently")
     commands.add_parser("status", help="show whether backups are working")
@@ -117,6 +119,14 @@ def main(argv: list[str] | None = None) -> int:
         settings = load_settings()
         if args.command == "setup":
             run_setup(args)
+        elif args.command == "demo-data":
+            target = args.db.expanduser().resolve()
+            if target.exists() or target == settings.db_path.resolve():
+                raise ExpenseError(f"{target} already exists. Demo data only goes into a new file.")
+            from expense_tracker.storage import Storage
+
+            counts = demo.load_demo_data(Storage(Settings(db_path=target)))
+            print(f"Created {target} with {counts['expenses']} expenses and {counts['income']} income entries.")
         elif args.command == "init":
             migrate(settings.db_path, settings.local_backup_dir)
             ensure_config(settings)
