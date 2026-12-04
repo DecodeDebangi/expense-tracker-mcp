@@ -106,7 +106,7 @@ Backups stay on this computer, so they won't survive losing it. Point `backup_di
 uv run pytest
 ```
 
-Tests use fake data and a temporary home folder, so they never touch your real records. To record a demo safely, see [docs/recording-a-demo.md](docs/recording-a-demo.md). [PLAN.md](PLAN.md) has the roadmap.
+Tests use fake data and a temporary home folder, so they never touch your real records. To record a demo safely, see [docs/recording-a-demo.md](docs/recording-a-demo.md).
 
 ## Licence
 
