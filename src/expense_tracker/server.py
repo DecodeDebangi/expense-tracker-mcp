@@ -17,8 +17,10 @@ INSTRUCTIONS = """Tracks the user's personal expenses and income.
 
 Always take figures from these tools and never calculate totals yourself. Amounts in different \
 currencies are never added together. Leave occurred_on out unless the user names a date, so that \
-the server uses today's date. Choose a subcategory when one fits, and leave it out when none does; \
-see list_categories. Leave merchant out if the user doesn't name one, and never invent one. If \
+the server uses today's date. Check list_categories and use an existing category, choosing a \
+subcategory when one fits. If add_expense returns subcategory_options, set one with update_expense \
+only if it clearly fits; otherwise leave it. Create categories or income types only when the user \
+asks, and if the result is similar_exists, use a match or ask the user. Leave merchant out if the user doesn't name one, and never invent one. If \
 add_expense or add_income returns possible_duplicate, nothing was saved: ask the user before \
 retrying with allow_duplicate=true.
 
@@ -146,6 +148,7 @@ def create_server(storage: Storage) -> MCPServer:
         new_name: str | None = None,
         into: str | None = None,
         subcategory: str | None = None,
+        confirmed: bool = False,
     ) -> dict[str, Any]:
         """Create, rename, archive, unarchive or merge categories and subcategories.
 
@@ -156,10 +159,11 @@ def create_server(storage: Storage) -> MCPServer:
             into: Required for merge: the category that receives the expenses, or the subcategory
                 in the same category if subcategory is given. The old one is archived.
             subcategory: Act on this subcategory of the named category instead of the category.
+            confirmed: For create: make it even though similar names exist. Only set after the user confirms.
         """
         if subcategory:
             if action == "create":
-                return storage.create_subcategory(name, subcategory)
+                return storage.create_subcategory(name, subcategory, confirmed)
             if action == "rename":
                 if not new_name:
                     raise ToolError("Renaming needs new_name.")
@@ -170,7 +174,7 @@ def create_server(storage: Storage) -> MCPServer:
                 return storage.merge_subcategory(name, subcategory, into)
             return storage.set_subcategory_archived(name, subcategory, action == "archive")
         if action == "create":
-            return storage.create_category(name)
+            return storage.create_category(name, confirmed)
         if action == "rename":
             if not new_name:
                 raise ToolError("Renaming needs new_name.")
@@ -307,6 +311,7 @@ def create_server(storage: Storage) -> MCPServer:
         new_name: str | None = None,
         into: str | None = None,
         regular: bool = False,
+        confirmed: bool = False,
     ) -> dict[str, Any]:
         """Create, rename, archive, unarchive or merge income types, or set whether one counts as regular.
 
@@ -316,9 +321,10 @@ def create_server(storage: Storage) -> MCPServer:
             new_name: Required for rename.
             into: Required for merge: the type that receives the entries. The old one is archived.
             regular: For create and set_regular: whether it's regular income like salary, not a one-off.
+            confirmed: For create: make it even though similar names exist. Only set after the user confirms.
         """
         if action == "create":
-            return storage.create_income_type(name, regular)
+            return storage.create_income_type(name, regular, confirmed)
         if action == "rename":
             if not new_name:
                 raise ToolError("Renaming needs new_name.")

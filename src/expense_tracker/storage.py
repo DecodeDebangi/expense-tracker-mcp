@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
-from expense_tracker import validation
+from expense_tracker import similarity, validation
 from expense_tracker.config import Settings
 from expense_tracker.db import connect, migrate, transaction
 from expense_tracker.errors import ExpenseError
@@ -71,6 +71,16 @@ def _income(row: sqlite3.Row) -> dict:
     income["remaining_minor"] = remaining
     income["remaining"] = validation.format_amount(remaining, code)
     return income
+
+
+def _not_created(kind: str, matches: list[dict]) -> dict:
+    return {
+        "status": "similar_exists",
+        "created": False,
+        "message": f"Not created. Similar names already exist, so use one of them. Only if the user "
+        f"confirms they want a separate {kind}, retry with confirmed=true.",
+        "matches": matches,
+    }
 
 
 def _money(minor: int, currency: str) -> dict:
@@ -162,6 +172,35 @@ class Storage:
             raise ExpenseError(f"That income only has {currency} {left} left to link.")
 
     @staticmethod
+    def _similar_categories(conn: sqlite3.Connection, name: str) -> list[dict]:
+        """Active categories, and subcategories anywhere, that a new category name may duplicate."""
+        matches = [
+            {"category": r["name"]}
+            for r in conn.execute("SELECT name FROM categories WHERE archived_at IS NULL ORDER BY name")
+            if similarity.is_similar(name, r["name"])
+        ]
+        matches += [
+            {"category": r["category"], "subcategory": r["name"]}
+            for r in conn.execute(
+                """SELECT c.name AS category, s.name FROM subcategories s
+                JOIN categories c ON c.id = s.category_id
+                WHERE s.archived_at IS NULL AND c.archived_at IS NULL ORDER BY c.name, s.name"""
+            )
+            if similarity.is_similar(name, r["name"])
+        ]
+        return matches
+
+    @staticmethod
+    def _subcategory_options(conn: sqlite3.Connection, category_id: int) -> list[str]:
+        return [
+            r["name"]
+            for r in conn.execute(
+                "SELECT name FROM subcategories WHERE category_id = ? AND archived_at IS NULL ORDER BY name",
+                (category_id,),
+            )
+        ]
+
+    @staticmethod
     def _get_expense(conn: sqlite3.Connection, expense_id: str) -> sqlite3.Row:
         row = conn.execute(
             f"SELECT {EXPENSE_COLUMNS} {EXPENSE_FROM} WHERE e.id = ?", (expense_id,)
@@ -236,11 +275,16 @@ class Storage:
                 (expense_id, amount_minor, code, day, merchant, category_id, subcategory_id,
                  funded_by_income_id or None, note, client_request_id, now, now),
             )
-            return {
+            result = {
                 "status": "saved",
                 "saved": True,
                 "expense": _expense(self._get_expense(conn, expense_id)),
             }
+            if subcategory_id is None:
+                options = self._subcategory_options(conn, category_id)
+                if options:
+                    result["subcategory_options"] = options
+            return result
 
     def _filters(
         self,
@@ -449,7 +493,7 @@ class Storage:
             )
         return categories
 
-    def create_category(self, name: str) -> dict:
+    def create_category(self, name: str, confirmed: bool = False) -> dict:
         name = validation.clean_category_name(name)
         with self._connection() as conn, transaction(conn):
             existing = conn.execute(
@@ -458,10 +502,14 @@ class Storage:
             if existing:
                 state = "exists but is archived; unarchive it" if existing["archived_at"] else "already exists"
                 raise ExpenseError(f"The category '{existing['name']}' {state}.")
+            if not confirmed:
+                matches = self._similar_categories(conn, name)
+                if matches:
+                    return _not_created("category", matches)
             conn.execute(
                 "INSERT INTO categories (name, created_at) VALUES (?, ?)", (name, _now())
             )
-        return {"name": name, "archived": False}
+        return {"status": "created", "created": True, "name": name, "archived": False}
 
     @staticmethod
     def _category_row(conn: sqlite3.Connection, name: str) -> sqlite3.Row:
@@ -548,7 +596,7 @@ class Storage:
             raise ExpenseError(f"The subcategory '{name}' doesn't exist in that category.")
         return row
 
-    def create_subcategory(self, category: str, name: str) -> dict:
+    def create_subcategory(self, category: str, name: str, confirmed: bool = False) -> dict:
         name = validation.clean_category_name(name)
         with self._connection() as conn, transaction(conn):
             category_id = self._active_category_id(conn, category)
@@ -559,11 +607,19 @@ class Storage:
             if existing:
                 state = "exists but is archived; unarchive it" if existing["archived_at"] else "already exists"
                 raise ExpenseError(f"The subcategory '{existing['name']}' {state}.")
+            if not confirmed:
+                matches = [
+                    {"category": category, "subcategory": option}
+                    for option in self._subcategory_options(conn, category_id)
+                    if similarity.is_similar(name, option)
+                ]
+                if matches:
+                    return _not_created("subcategory", matches)
             conn.execute(
                 "INSERT INTO subcategories (category_id, name, created_at) VALUES (?, ?, ?)",
                 (category_id, name, _now()),
             )
-        return {"category": category, "name": name, "archived": False}
+        return {"status": "created", "created": True, "category": category, "name": name, "archived": False}
 
     def rename_subcategory(self, category: str, name: str, new_name: str) -> dict:
         new_name = validation.clean_category_name(new_name)
@@ -928,7 +984,7 @@ class Storage:
             raise ExpenseError(f"The income type '{name}' doesn't exist.")
         return row
 
-    def create_income_type(self, name: str, regular: bool = False) -> dict:
+    def create_income_type(self, name: str, regular: bool = False, confirmed: bool = False) -> dict:
         name = validation.clean_category_name(name)
         with self._connection() as conn, transaction(conn):
             existing = conn.execute(
@@ -937,11 +993,19 @@ class Storage:
             if existing:
                 state = "exists but is archived; unarchive it" if existing["archived_at"] else "already exists"
                 raise ExpenseError(f"The income type '{existing['name']}' {state}.")
+            if not confirmed:
+                matches = [
+                    {"income_type": r["name"]}
+                    for r in conn.execute("SELECT name FROM income_types WHERE archived_at IS NULL ORDER BY name")
+                    if similarity.is_similar(name, r["name"])
+                ]
+                if matches:
+                    return _not_created("income type", matches)
             conn.execute(
                 "INSERT INTO income_types (name, is_regular, created_at) VALUES (?, ?, ?)",
                 (name, int(regular), _now()),
             )
-        return {"name": name, "is_regular": regular, "archived": False}
+        return {"status": "created", "created": True, "name": name, "is_regular": regular, "archived": False}
 
     def rename_income_type(self, name: str, new_name: str) -> dict:
         new_name = validation.clean_category_name(new_name)

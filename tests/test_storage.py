@@ -586,3 +586,57 @@ def test_income_export_is_private_and_exact(storage: Storage, november: dict) ->
     assert oct(path.stat().st_mode)[-3:] == "600"
     with open(path, newline="") as file:
         assert {r["amount"] for r in csv.DictReader(file)} == {"100000.00", "150000.00"}
+
+
+def test_near_duplicate_categories_need_confirmation(storage: Storage) -> None:
+    result = storage.create_category("Loan EMI")
+    assert (result["status"], result["created"]) == ("similar_exists", False)
+    assert {"category": "Loans & EMIs"} in result["matches"]
+    assert "Loan EMI" not in {c["name"] for c in storage.list_categories()}
+
+    assert storage.create_category("Loan EMI", confirmed=True)["created"] is True
+    assert "Loan EMI" in {c["name"] for c in storage.list_categories()}
+
+
+def test_new_category_matching_a_subcategory_points_to_it(storage: Storage) -> None:
+    result = storage.create_category("Fuel")
+    assert {"category": "Transport", "subcategory": "Fuel"} in result["matches"]
+
+
+def test_distinct_new_categories_are_created_straight_away(storage: Storage) -> None:
+    assert storage.create_category("Credit Bills")["status"] == "created"
+    assert storage.create_category("Pets")["status"] == "created"
+
+
+def test_archived_categories_are_not_offered_as_matches(storage: Storage) -> None:
+    storage.create_category("Pet Care")
+    storage.set_category_archived("Pet Care", True)
+    assert storage.create_category("Pets Care")["created"] is True
+
+
+def test_near_duplicate_subcategories_need_confirmation(storage: Storage) -> None:
+    result = storage.create_subcategory("Loans & EMIs", "Two Wheeler Loan")
+    assert result["matches"] == [{"category": "Loans & EMIs", "subcategory": "Two-wheeler Loan"}]
+    assert storage.create_subcategory("Loans & EMIs", "Gold Loan", confirmed=False)["created"] is True
+    assert storage.create_subcategory("Food", "Tiffin")["created"] is True
+
+
+def test_near_duplicate_income_types_need_confirmation(storage: Storage) -> None:
+    result = storage.create_income_type("Arrears")
+    assert result["matches"] == [{"income_type": "Arrear"}]
+    assert storage.create_income_type("Arrears", confirmed=True)["created"] is True
+
+
+def test_expense_without_a_subcategory_lists_the_options(storage: Storage) -> None:
+    result = storage.add_expense("80", None, "Transport", "2026-05-01")
+    assert "Fuel" in result["subcategory_options"]
+    with_one = storage.add_expense("90", None, "Transport", "2026-05-01", subcategory="Fuel")
+    assert "subcategory_options" not in with_one
+    storage.create_category("Pets")
+    assert "subcategory_options" not in storage.add_expense("10", None, "Pets", "2026-05-01")
+
+
+def test_archived_subcategories_are_not_offered(storage: Storage) -> None:
+    storage.set_subcategory_archived("Transport", "Fuel", True)
+    result = storage.add_expense("80", None, "Transport", "2026-05-01")
+    assert "Fuel" not in result["subcategory_options"]

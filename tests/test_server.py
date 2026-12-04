@@ -156,3 +156,19 @@ def test_salary_arrears_and_linked_expense_through_the_client(storage: Storage) 
     assert income_total.structured_content["totals"][0]["total_minor"] == 25000000
     assert flow.structured_content["totals"][0]["net"] == "220000.00"
     assert "Available:" in error_text(bad_type)
+
+
+def test_similar_category_is_held_back_through_the_client(storage: Storage) -> None:
+    held, confirmed = call(
+        storage,
+        ("manage_categories", {"action": "create", "name": "Loan EMI"}),
+        ("manage_categories", {"action": "create", "name": "Loan EMI", "confirmed": True}),
+    )
+    assert not held.is_error
+    assert held.structured_content["status"] == "similar_exists"
+    assert confirmed.structured_content["created"] is True
+
+
+def test_add_expense_suggests_subcategories_through_the_client(storage: Storage) -> None:
+    result = call(storage, ("add_expense", {"amount": 80, "category": "Transport"}))[0]
+    assert "Cab & Auto" in result.structured_content["subcategory_options"]
