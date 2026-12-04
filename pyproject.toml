@@ -1,7 +1,7 @@
 [project]
 name = "expense-tracker"
-version = "0.1.0"
-description = "A personal MCP server for logging and evaluating expenses through Claude"
+version = "1.0.0"
+description = "Log and analyse expenses and income by chatting with Claude. Local SQLite, exact totals, no network."
 authors = [
     { name = "Debangi", email = "debangiofficial@gmail.com" }
 ]

@@ -131,6 +131,8 @@ People install from the GitHub README. The goal is to cut the steps where non-te
 
 **Status (2026-12-04):** README rewritten with examples and a tool reference that a test keeps in sync. `demo-data` creates a separate fake database, and `docs/recording-a-demo.md` shows how to record with it. Not done: the GIF, the `v1.0` tag and release, and listings, which need the author's go-ahead.
 
+**Launched:** `v1.0.0` tagged on 2026-12-04, at the author's choice, before the M1 real-use check. That check still runs around 2026-12-18.
+
 #### Where to list it (researched 2026-12-04)
 
 | Directory | How | Needs | Status |
