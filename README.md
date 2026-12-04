@@ -6,6 +6,8 @@ Track your spending and income by chatting with Claude. Your records stay in one
 
 It's an [MCP server](https://modelcontextprotocol.io), so it adds tools to Claude Desktop and Claude Code rather than being another app to open.
 
+![Claude Code logging an expense, showing cash flow and arrears left, on fake demo data](docs/demo.gif)
+
 ## What you can say
 
 | You say | What it does |
