@@ -95,6 +95,8 @@ An open-source MCP server for logging and analysing personal expenses and income
 
 **Done when:** the full test suite passes on all three, and a fresh install never writes inside the code folder.
 
+**Status (2026-12-04):** built and tested on macOS. The author's config keeps backups in the repo's ignored `backups/` folder, by choice.
+
 ### M3: Easy install
 
 People install from the GitHub README. The goal is to cut the steps where non-technical users get stuck, especially editing Claude's settings file by hand.
@@ -149,7 +151,7 @@ Shaped by `QUESTIONS.md` and feedback after launch. Starting list:
 - [x] Licence: MIT
 - [x] Default currency: INR, configurable
 - [x] Database: SQLite
-- [x] Author's own backups stay in the repo's ignored `backups/` folder until M2 moves the default
+- [x] Author's own backups stay in the repo's ignored `backups/` folder, set in their `config.toml`
 - [x] Install from GitHub instructions, with a `setup` command doing the settings edits
 - [ ] PyPI package name (check availability in M3)
 - [ ] One-click Claude Desktop extension: only after launch, if non-technical users show interest, and only if its format supports Python servers

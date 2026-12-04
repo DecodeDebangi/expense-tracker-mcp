@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from expense_tracker import backup
-from expense_tracker.config import Settings, load_settings
+from expense_tracker.config import Settings, ensure_config, load_settings
 from expense_tracker.db import migrate
 from expense_tracker.errors import ExpenseError
 
@@ -21,11 +21,12 @@ def plist_path() -> Path:
 
 
 def build_plist(settings: Settings, python: str) -> dict:
-    """Runs at 9pm and at login, so that a day the Mac was off still gets a backup."""
+    """Runs at 9pm and at login, so that a day the Mac was off still gets a backup.
+
+    Other settings come from config.toml next to the database, so they aren't copied in here.
+    """
     log = str(settings.data_dir / "backup.log")
     environment = {"EXPENSE_DB_PATH": str(settings.db_path)}
-    if settings.backup_dir:
-        environment["EXPENSE_BACKUP_DIR"] = str(settings.backup_dir)
     return {
         "Label": LABEL,
         "ProgramArguments": [python, "-m", "expense_tracker.admin", "backup"],
@@ -72,11 +73,13 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("uninstall-schedule", help="stop the daily backup")
     args = parser.parse_args(argv)
 
-    settings = load_settings()
     try:
+        settings = load_settings()
         if args.command == "init":
             migrate(settings.db_path, settings.local_backup_dir)
+            ensure_config(settings)
             print(f"Database ready at {settings.db_path}.")
+            print(f"Settings are in {settings.config_path}.")
         elif args.command == "backup":
             outcome = backup.run_backup(settings, force=args.force)
             print({"backed_up": f"Backed up to {outcome.path}", "skipped": "Backed up recently; skipped.",

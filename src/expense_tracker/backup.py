@@ -87,7 +87,7 @@ def create_backup(db_path: Path, dest_dir: Path, now: datetime | None = None) ->
 
     moment = now or datetime.now()
     final = dest_dir / f"expenses-{moment:%Y%m%d-%H%M%S}.db"
-    with tempfile.TemporaryDirectory(dir=db_path.parent) as work_dir:
+    with tempfile.TemporaryDirectory(dir=db_path.parent, ignore_cleanup_errors=True) as work_dir:
         local_copy = Path(work_dir) / "copy.db"
         _copy_database(db_path, local_copy)
         _make_standalone(local_copy)
@@ -97,7 +97,8 @@ def create_backup(db_path: Path, dest_dir: Path, now: datetime | None = None) ->
         partial = dest_dir / f".{final.name}.partial"
         try:
             shutil.copyfile(local_copy, partial)
-            with open(partial, "rb") as file:
+            # Windows can only flush a file that's open for writing.
+            with open(partial, "r+b") as file:
                 os.fsync(file.fileno())
             if _sha256(partial) != expected_hash:
                 raise BackupError(f"The copy written to {dest_dir} didn't match the original.")
@@ -162,7 +163,8 @@ def _read_status(settings: Settings) -> dict:
 
 
 def _write_status(settings: Settings, status: dict) -> None:
-    partial = settings.backup_status_path.with_suffix(".partial")
+    # Each process gets its own partial file, since two Claude apps can start servers at once.
+    partial = settings.backup_status_path.with_name(f".backup-status.{os.getpid()}.partial")
     partial.write_text(json.dumps(status, indent=2))
     os.replace(partial, settings.backup_status_path)
 

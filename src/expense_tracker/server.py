@@ -1,5 +1,7 @@
 """The MCP tools. They validate nothing themselves and contain no SQL."""
 
+import sqlite3
+import sys
 from collections.abc import Callable
 from functools import wraps
 from typing import Any, Literal
@@ -8,8 +10,8 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from expense_tracker.backup import backup_health
-from expense_tracker.config import load_settings
+from expense_tracker.backup import backup_health, run_backup
+from expense_tracker.config import Settings, ensure_config, load_settings
 from expense_tracker.errors import ExpenseError
 from expense_tracker.storage import Storage
 
@@ -369,5 +371,20 @@ def create_server(storage: Storage) -> MCPServer:
     return server
 
 
+def backup_if_due(settings: Settings) -> None:
+    """Back up on startup when the last backup is old, so backups work without a scheduler.
+
+    A failure is recorded for backup_status but never stops the server starting.
+    """
+    try:
+        run_backup(settings)
+    except (ExpenseError, sqlite3.Error, OSError) as error:
+        print(f"Backup failed: {error}", file=sys.stderr)
+
+
 def main() -> None:
-    create_server(Storage(load_settings())).run()
+    settings = load_settings()
+    ensure_config(settings)
+    storage = Storage(settings)
+    backup_if_due(settings)
+    create_server(storage).run()

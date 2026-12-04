@@ -7,6 +7,7 @@ from expense_tracker.config import Settings
 from expense_tracker.db import bundled_migrations, connect, migrate
 from expense_tracker.errors import ExpenseError
 from expense_tracker.storage import Storage
+from tests.helpers import assert_private
 
 
 def expense_columns(db_path: Path) -> set[str]:
@@ -21,7 +22,7 @@ def test_new_database_gets_schema_and_private_permissions(tmp_path: Path) -> Non
     db = tmp_path / "new" / "expenses.db"
     assert migrate(db, tmp_path / "backups") == bundled_migrations()[-1][0]
     assert "amount_minor" in expense_columns(db)
-    assert oct(db.stat().st_mode)[-3:] == "600"
+    assert_private(db)
     assert not (tmp_path / "backups").exists()
 
 

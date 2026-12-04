@@ -111,6 +111,8 @@ def test_real_server_process_over_stdio(tmp_path: Path) -> None:
     result = asyncio.run(run())
     assert result.structured_content["totals"][0]["total_minor"] == 9999
     assert Storage(Settings(db_path=db)).list_expenses()["total"] == 1
+    assert (db.parent / "config.toml").is_file()
+    assert len(list((db.parent / "backups").iterdir())) == 1
 
 
 def test_subcategories_through_the_client(storage: Storage) -> None:

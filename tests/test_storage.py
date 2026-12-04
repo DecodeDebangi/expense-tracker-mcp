@@ -7,6 +7,7 @@ import pytest
 from expense_tracker.db import connect
 from expense_tracker.errors import ExpenseError
 from expense_tracker.storage import Storage
+from tests.helpers import assert_private
 
 
 def add(storage: Storage, **overrides) -> dict:
@@ -212,7 +213,7 @@ def test_export_writes_exact_data_with_private_permissions(seeded: Storage) -> N
     path = Path(result["path"])
     assert result["rows"] == 4
     assert path.parent == seeded.settings.export_dir
-    assert oct(path.stat().st_mode)[-3:] == "600"
+    assert_private(path)
     with open(path, newline="") as file:
         rows = list(csv.DictReader(file))
     assert [r["amount"] for r in rows][0] == "780.75"
@@ -583,7 +584,7 @@ def test_income_export_is_private_and_exact(storage: Storage, november: dict) ->
     path = Path(result["path"])
     assert result["rows"] == 2
     assert path.name.startswith("income-")
-    assert oct(path.stat().st_mode)[-3:] == "600"
+    assert_private(path)
     with open(path, newline="") as file:
         assert {r["amount"] for r in csv.DictReader(file)} == {"100000.00", "150000.00"}
 

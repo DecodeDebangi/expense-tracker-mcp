@@ -14,8 +14,9 @@ from expense_tracker.backup import (
     select_prunable,
     verify_backup,
 )
-from expense_tracker.config import REPO_ROOT, Settings, load_settings
+from expense_tracker.config import Settings
 from expense_tracker.storage import Storage
+from tests.helpers import assert_private
 
 NOW = datetime(2026, 11, 3, 21, 0, tzinfo=UTC)
 
@@ -28,7 +29,7 @@ def no_notifications(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_backup_is_a_verified_private_copy(seeded: Storage, tmp_path: Path) -> None:
     path = create_backup(seeded.settings.db_path, tmp_path / "drive", NOW)
     assert verify_backup(path) == 14
-    assert oct(path.stat().st_mode)[-3:] == "600"
+    assert_private(path)
     assert [p.name for p in (tmp_path / "drive").iterdir()] == [path.name]
 
 
@@ -155,17 +156,12 @@ def test_daily_backup_defaults_to_a_local_folder(seeded: Storage) -> None:
     assert verify_backup(path) == 14
 
 
-def test_backups_default_to_the_ignored_folder_in_the_repo(monkeypatch) -> None:
-    monkeypatch.delenv("EXPENSE_BACKUP_DIR", raising=False)
-    assert load_settings().local_backup_dir == REPO_ROOT / "backups"
-
-
 def test_missing_database_is_not_a_failure(settings: Settings) -> None:
     assert run_backup(settings).status == "no_database"
 
 
 def test_schedule_runs_daily_and_at_login_with_the_right_paths(settings: Settings) -> None:
-    plist = admin.build_plist(replace(settings, backup_dir=None), "/venv/python")
+    plist = admin.build_plist(settings, "/venv/python")
     assert plist["ProgramArguments"] == ["/venv/python", "-m", "expense_tracker.admin", "backup"]
     assert plist["EnvironmentVariables"] == {"EXPENSE_DB_PATH": str(settings.db_path)}
     assert plist["RunAtLoad"] is True
