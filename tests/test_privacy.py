@@ -28,11 +28,16 @@ def _blocked(*args, **kwargs):
     with open(os.environ["NETWORK_ATTEMPTS_FILE"], "a") as file:
         file.write(repr(args[1:] or args) + "\\n")
     raise OSError("network access blocked by the privacy test")
+# Connections back to this same computer aren't the internet. Windows needs them, because
+# Python builds its internal socket pairs on 127.0.0.1 there.
+_LOOPBACK = {"127.0.0.1", "::1"}
+def _leaves_computer(sock, address):
+    return sock.family in (socket.AF_INET, socket.AF_INET6) and address[0] not in _LOOPBACK
 _real_connect, _real_connect_ex = socket.socket.connect, socket.socket.connect_ex
 def _connect(self, address, _real=_real_connect):
-    return _blocked(self, address) if self.family in (socket.AF_INET, socket.AF_INET6) else _real(self, address)
+    return _blocked(self, address) if _leaves_computer(self, address) else _real(self, address)
 def _connect_ex(self, address, _real=_real_connect_ex):
-    return _blocked(self, address) if self.family in (socket.AF_INET, socket.AF_INET6) else _real(self, address)
+    return _blocked(self, address) if _leaves_computer(self, address) else _real(self, address)
 socket.socket.connect, socket.socket.connect_ex = _connect, _connect_ex
 socket.getaddrinfo = _blocked
 socket.create_connection = _blocked
@@ -55,9 +60,16 @@ def no_network(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_the_guard_really_blocks_connections(no_network: Path) -> None:
     with pytest.raises(OSError, match="blocked"):
         socket.create_connection(("example.com", 443), timeout=1)
-    with pytest.raises(OSError, match="blocked"):
-        socket.socket(socket.AF_INET, socket.SOCK_STREAM).connect(("127.0.0.1", 9))
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock, pytest.raises(OSError, match="blocked"):
+        sock.connect(("203.0.113.1", 9))
     no_network.unlink()
+
+
+def test_the_guard_allows_connections_within_this_computer(no_network: Path) -> None:
+    left, right = socket.socketpair()
+    with left, right:
+        left.sendall(b"ok")
+        assert right.recv(2) == b"ok"
 
 
 def test_app_code_imports_no_networking_libraries() -> None:
