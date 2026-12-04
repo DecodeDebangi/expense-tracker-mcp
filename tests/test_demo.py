@@ -9,9 +9,13 @@ from expense_tracker.storage import Storage
 def test_demo_data_is_consistent(storage: Storage) -> None:
     assert load_demo_data(storage) == {"expenses": 32, "income": 4}
     totals = storage.summarize_income()["totals"][0]
-    assert (totals["regular_minor"], totals["one_off_minor"]) == (25500000, 6000000)
-    arrear = storage.list_income(income_type="Arrear")["income"][0]
-    assert arrear["remaining"] == "35000.00"
+    assert (totals["regular_minor"], totals["one_off_minor"]) == (25500000, 4000000)
+    bonus = storage.list_income(income_type="Bonus")["income"][0]
+    assert bonus["remaining"] == "10000.00"
+    months = storage.summarize(group_by="month")["groups"]
+    assert [(g["key"], g["total_minor"]) for g in months] == [
+        ("2026-09", 3080300), ("2026-10", 3210200), ("2026-11", 6080300),
+    ]
     assert all(e["subcategory"] for e in storage.list_expenses(limit=500)["expenses"])
 
 

@@ -9,7 +9,7 @@ Demos must use fake data only. These steps make Claude Code use a separate demo 
    uv run expense-tracker-admin demo-data --db ~/expense-demo/demo.db
    ```
 
-   That's three months of made-up salary, spending, EMIs, family support and arrears that paid for interiors.
+   That's three months of made-up salary and everyday spending, plus a bonus that paid for a laptop.
 
 2. Point Claude Code at the demo database for that folder only:
 
@@ -22,10 +22,9 @@ Demos must use fake data only. These steps make Claude Code use a separate demo 
    Check that `get` shows **Local config** and the demo database path. Claude Code warns that the name exists in two scopes; inside this folder the local, demo one is used.
 
 3. Start `claude` in that folder, then begin recording with `Cmd+Shift+5` on macOS. Good prompts to show:
-   - "I spent ₹320 on chai and snacks today"
-   - "How much did I spend on groceries each month?"
-   - "Show my cash flow for September to November"
-   - "How much of my arrears is left?"
+   - "Spent ₹450 on lunch"
+   - "Show my income and spending from September to November"
+   - "How much of my bonus is left?"
 
 4. Turn the recording into a GIF:
 

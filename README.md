@@ -6,7 +6,7 @@ Track your spending and income by chatting with Claude. Your records stay in one
 
 It's an [MCP server](https://modelcontextprotocol.io), so it adds tools to Claude Desktop and Claude Code rather than being another app to open.
 
-![Claude Code logging an expense, showing cash flow and arrears left, on fake demo data](docs/demo.gif)
+![Claude Code logging an expense, showing income and spending, and how much of a bonus is left, on fake demo data](docs/demo.gif)
 
 ## What you can say
 
@@ -15,8 +15,8 @@ It's an [MCP server](https://modelcontextprotocol.io), so it adds tools to Claud
 | "I spent ₹450 on lunch at Demo Cafe" | Saves ₹450 at Demo Cafe under Food, dated today |
 | "₹100 on food" | Saves it without a merchant; it never invents one |
 | "Paid my two-wheeler EMI, ₹3,200" | Saves it under Loans & EMIs |
-| "Got my salary of ₹85,000 and ₹60,000 arrears for April to October" | Saves two income entries, with the months the arrears cover |
-| "From the arrears I gave Maa ₹25,000 for the interiors" | Saves the expense and links it to the arrears, so you can ask what's left |
+| "Got my salary of ₹85,000 and a ₹40,000 bonus" | Saves two income entries; the bonus counts as one-off income |
+| "Bought a ₹30,000 laptop with my bonus" | Saves the expense and links it to the bonus, so you can ask what's left |
 | "How much did I spend each day this week?" | Exact daily totals |
 | "Show my cash flow since September" | Income, spending, net and savings rate for each month |
 
