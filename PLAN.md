@@ -107,6 +107,8 @@ People install from the GitHub README. The goal is to cut the steps where non-te
 
 **Done when:** someone new follows the README and logs a first expense in under five minutes, without opening a settings file.
 
+**Status (2026-12-04):** `setup` built. A fresh clone with a temporary home folder on macOS ran setup in 6 seconds with packages already cached, connected both apps, and logged a first expense through the configured command. Windows setup is covered by CI tests but hasn't been run on a real Windows machine. PyPI is not done; `expense-tracker-mcp` was free on PyPI on 2026-12-04.
+
 ### M4: Privacy you can check
 
 - **No network, tested:** a test runs every tool with outgoing network connections blocked and fails if anything tries to connect.
