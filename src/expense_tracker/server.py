@@ -388,3 +388,7 @@ def main() -> None:
     storage = Storage(settings)
     backup_if_due(settings)
     create_server(storage).run()
+
+
+if __name__ == "__main__":
+    main()

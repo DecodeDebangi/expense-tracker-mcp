@@ -7,8 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from expense_tracker import backup
-from expense_tracker.config import Settings, ensure_config, load_settings
+from expense_tracker import backup, setup
+from expense_tracker.config import Settings, ensure_config, load_settings, write_config
 from expense_tracker.db import migrate
 from expense_tracker.errors import ExpenseError
 
@@ -58,9 +58,49 @@ def uninstall_schedule() -> None:
     plist_path().unlink(missing_ok=True)
 
 
+SETUP_MESSAGES = {
+    "added": "connected",
+    "updated": "updated to this copy of the server",
+    "unchanged": "already connected",
+    "already_set_up": "already has an expense-tracker server, so it was left alone",
+    "not_installed": "not found, so skipped",
+    "skipped": "skipped",
+}
+
+
+def run_setup(args: argparse.Namespace) -> None:
+    settings = load_settings()
+    if settings.config_path.exists():
+        print(f"Kept your existing settings in {settings.config_path}.")
+    else:
+        backup_dir = args.backup_dir.expanduser().resolve() if args.backup_dir else None
+        write_config(settings.config_path, args.currency, backup_dir)
+        settings = load_settings()
+        print(f"Created settings in {settings.config_path}.")
+    migrate(settings.db_path, settings.local_backup_dir)
+    print(f"Database ready at {settings.db_path}.")
+
+    command = setup.server_command()
+    desktop = "skipped" if args.skip_desktop else setup.add_to_claude_desktop(
+        setup.claude_desktop_config_path(os.environ), command
+    )
+    code = "skipped" if args.skip_code else setup.add_to_claude_code(command)
+    print(f"Claude Desktop: {SETUP_MESSAGES[desktop]}.")
+    print(f"Claude Code: {SETUP_MESSAGES[code]}.")
+    if "added" in (desktop, code) or desktop == "updated":
+        print("Restart Claude, then try: \"I spent 450 on lunch\".")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="expense-tracker-admin", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    first_run = commands.add_parser(
+        "setup", help="create the database and settings, and connect the server to Claude"
+    )
+    first_run.add_argument("--currency", default="INR", help="default currency for a new settings file")
+    first_run.add_argument("--backup-dir", type=Path, help="backup folder for a new settings file")
+    first_run.add_argument("--skip-desktop", action="store_true", help="don't change Claude Desktop")
+    first_run.add_argument("--skip-code", action="store_true", help="don't change Claude Code")
     commands.add_parser("init", help="create the database if it doesn't exist")
     run = commands.add_parser("backup", help="back up now, unless one ran recently")
     run.add_argument("--force", action="store_true", help="back up even if one ran recently")
@@ -75,7 +115,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         settings = load_settings()
-        if args.command == "init":
+        if args.command == "setup":
+            run_setup(args)
+        elif args.command == "init":
             migrate(settings.db_path, settings.local_backup_dir)
             ensure_config(settings)
             print(f"Database ready at {settings.db_path}.")

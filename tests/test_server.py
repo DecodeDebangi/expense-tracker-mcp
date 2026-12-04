@@ -97,7 +97,7 @@ def test_real_server_process_over_stdio(tmp_path: Path) -> None:
     db = tmp_path / "with space" / "expenses.db"
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-c", "from expense_tracker.server import main; main()"],
+        args=["-m", "expense_tracker.server"],
         env={**os.environ, "EXPENSE_DB_PATH": str(db)},
     )
 

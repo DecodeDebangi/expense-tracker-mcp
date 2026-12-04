@@ -6,25 +6,24 @@ Only code and fake test data live in this repo. Your expenses are stored in a da
 
 ## Setup
 
-Works on macOS, Windows and Linux. Requires [uv](https://docs.astral.sh/uv/).
+Works on macOS, Windows and Linux, with Claude Desktop (macOS and Windows) or Claude Code.
 
-```bash
-uv sync
-.venv/bin/expense-tracker-admin init
-.venv/bin/expense-tracker-admin install-schedule   # optional, macOS only: extra daily backup at 9pm and at login
-```
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
+2. Download this repo and set it up:
 
-Connect it to Claude Code:
+   ```bash
+   git clone https://github.com/DecodeDebangi/expense-tracker-mcp.git
+   cd expense-tracker-mcp
+   uv run expense-tracker-admin setup
+   ```
 
-```bash
-claude mcp add --scope user expense-tracker -- "$PWD/.venv/bin/expense-tracker"
-```
+   `setup` creates your database and settings, and connects the server to Claude Desktop and Claude Code if they're installed. It saves a copy of Claude Desktop's settings file before changing it, and only adds its own entry.
 
-For Claude Desktop, add this to `claude_desktop_config.json` using the full path, then restart the app:
+3. Restart Claude, then say something like "I spent ₹450 on lunch".
 
-```json
-{ "mcpServers": { "expense-tracker": { "command": "/full/path/to/.venv/bin/expense-tracker" } } }
-```
+Options: `--currency USD` sets a different default currency, `--backup-dir PATH` keeps backups elsewhere, and `--skip-desktop` or `--skip-code` leaves that app alone.
+
+On macOS you can also add a daily 9pm backup with `uv run expense-tracker-admin install-schedule`.
 
 ## Where your data lives
 
@@ -42,9 +41,9 @@ The server backs up automatically whenever Claude starts it, if the last backup 
 
 
 ```bash
-.venv/bin/expense-tracker-admin status
-.venv/bin/expense-tracker-admin backup --force
-.venv/bin/expense-tracker-admin restore backups/<file>.db --force
+uv run expense-tracker-admin status
+uv run expense-tracker-admin backup --force
+uv run expense-tracker-admin restore backups/<file>.db --force
 ```
 
 Restoring saves a copy of the current database first. Quit Claude before restoring.
